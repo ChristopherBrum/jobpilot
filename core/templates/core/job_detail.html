@@ -1,0 +1,394 @@
+{% extends "core/base.html" %}
+{% load humanize %}
+{% block title %}{{ job.title }} @ {{ job.company }} — JobPilot{% endblock %}
+
+{% block content %}
+<div class="mb-12">
+  <a href="{% url 'core:jobs_list' %}" class="btn btn-ghost btn-sm">← Back to Open Roles</a>
+</div>
+
+<section class="page-head">
+  <div>
+    <h1 class="page-title">{{ job.title }}</h1>
+    <p class="page-subtitle">
+      <strong>{{ job.company }}</strong> · {{ job.location|default:"Unspecified" }} ·
+      <span class="job-meta-salary {% if job.meets_salary_floor is False %}below{% elif job.meets_salary_floor is True %}meets{% endif %}">{{ job.salary_display }}</span>
+      {% if job.posted_at %} · Posted {{ job.posted_at|date:"M j, Y" }}{% endif %}
+    </p>
+    <div class="tag-row mt-12">
+      <span class="tag tag-status tag-status-{{ job.status }}">{{ job.get_status_display }}</span>
+      {% if job.ats_type != 'unknown' %}<span class="tag mono">{{ job.get_ats_type_display }}</span>{% endif %}
+      {% if job.source %}<span class="tag">{{ job.source.name }}</span>{% endif %}
+      {% if profile.min_salary and job.meets_salary_floor is False %}
+      <span class="tag tag-miss">Below ${{ profile.min_salary|intcomma }} floor</span>
+      {% elif profile.min_salary and job.meets_salary_floor is True %}
+      <span class="tag tag-match">Clears ${{ profile.min_salary|intcomma }}+ floor</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="flex-row">
+    <form method="post" action="{% url 'core:tailor_job' job.pk %}" data-busy-label="Tailoring...">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-lg" id="btn-tailor-job">
+        {% if packet %}Regenerate Tailored Packet{% else %}Tailor Resume &amp; Cover Letter{% endif %}
+      </button>
+    </form>
+    <a href="{{ job.effective_apply_url }}" target="_blank" rel="noopener" class="btn btn-secondary btn-lg">Open Posting ↗</a>
+  </div>
+</section>
+
+<div class="detail-layout">
+  <div>
+    <!-- Tailoring Studio -->
+    <section class="surface-card" id="tailor-studio" data-tab-group>
+      <div class="card-heading">
+        <span>Tailoring Studio</span>
+        {% if packet %}
+        <span class="tag tag-match mono">
+          v{{ packet.version }} · {{ packet.generator_mode }} · Keywords {{ packet.keyword_match_before|floatformat:0 }}% → {{ packet.keyword_match_after|floatformat:0 }}%
+        </span>
+        {% endif %}
+      </div>
+
+      <form method="post" action="{% url 'core:tailor_job' job.pk %}" class="mb-12" data-busy-label="Tailoring..." style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        {% csrf_token %}
+        <input
+          type="text"
+          name="personal_note"
+          value="{{ job.personal_note }}"
+          maxlength="400"
+          placeholder="Optional 1-line cover letter opener (e.g. &quot;I've used Notion for years to organize projects.&quot;)"
+          aria-label="Optional personal note for cover letter opener"
+          style="flex:1 1 280px; min-width:0;"
+        >
+        <button type="submit" class="btn btn-secondary btn-sm">
+          {% if packet %}Save Note &amp; Regenerate{% else %}Save Note &amp; Tailor{% endif %}
+        </button>
+      </form>
+
+      {% if packet %}
+      <div class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab-target="resume">Resume PDF</button>
+        <button type="button" class="tab-btn" data-tab-target="cover">Cover Letter PDF</button>
+        <button type="button" class="tab-btn" data-tab-target="qa">Form Q&amp;A ({{ packet.form_answers_json|length }})</button>
+        <button type="button" class="tab-btn" data-tab-target="edit">Edit &amp; Rebuild</button>
+      </div>
+
+      <div class="tab-panel active" data-tab-panel="resume">
+        <div class="flex-between mb-12">
+          <span class="muted">Single-column ATS-friendly PDF with selectable text.</span>
+          <div class="flex-row">
+            <a href="{% url 'core:packet_pdf' packet.pk 'resume' %}" target="_blank" class="btn btn-ghost btn-sm">Open Full Tab ↗</a>
+            <a href="{% url 'core:packet_pdf' packet.pk 'resume' %}?download=1" class="btn btn-secondary btn-sm">Download Resume PDF</a>
+          </div>
+        </div>
+        <iframe class="pdf-frame" src="{% url 'core:packet_pdf' packet.pk 'resume' %}" title="Tailored Resume PDF Preview"></iframe>
+      </div>
+
+      <div class="tab-panel" data-tab-panel="cover">
+        <div class="flex-between mb-12">
+          <span class="muted">Tailored to {{ job.company }} using your background, voice, and company site/blog context.</span>
+          <div class="flex-row">
+            <button type="button" class="btn btn-ghost btn-sm" data-copy-text="{{ packet.cover_letter_text }}">Copy Text</button>
+            <a href="{% url 'core:packet_pdf' packet.pk 'cover' %}?download=1" class="btn btn-secondary btn-sm">Download Cover Letter PDF</a>
+          </div>
+        </div>
+        <form method="post" action="{% url 'core:regenerate_cover_letter' job.pk %}" class="qa-item mb-12" data-busy-label="Writing cover letter..." style="padding:10px 12px;">
+          {% csrf_token %}
+          <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+            <div class="field-group" style="margin-bottom:0; flex:0 1 180px;">
+              <label class="field-label" for="cl-angle" style="font-size:11.5px;">Angle</label>
+              <select id="cl-angle" name="angle" style="padding:5px 8px; font-size:12.5px;">
+                {% for val, label in cover_letter_angle_choices %}
+                <option value="{{ val }}" {% if packet.cover_letter_angle == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field-group" style="margin-bottom:0; flex:1 1 240px;">
+              <label class="field-label" for="cl-extra-url" style="font-size:11.5px;">Company / Blog URL (optional)</label>
+              <input type="url" id="cl-extra-url" name="extra_url" placeholder="https://company.com/blog/interesting-post" style="padding:5px 8px; font-size:12.5px;">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-regenerate-cover">Regenerate Cover Letter</button>
+          </div>
+          {% if packet.cover_letter_sources_json %}
+          <div class="tag-row" style="margin-top:8px;">
+            <span class="muted" style="font-size:11px; align-self:center;">Grounded with:</span>
+            {% for src in packet.cover_letter_sources_json %}
+            <a href="{{ src.url }}" target="_blank" rel="noopener" class="tag" style="font-size:11px; text-decoration:none;">{{ src.label }} ↗</a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </form>
+        <iframe class="pdf-frame" src="{% url 'core:packet_pdf' packet.pk 'cover' %}" title="Tailored Cover Letter PDF Preview"></iframe>
+      </div>
+
+      <div class="tab-panel" data-tab-panel="qa">
+        <p class="muted mb-12">Ready-to-paste answers for application questions (also matched automatically by the Playwright pre-filler).</p>
+        <form method="post" action="{% url 'core:draft_open_ended_answer' job.pk %}" id="draft-answer-form" class="qa-item" style="margin-bottom:14px;" data-busy-label="Researching &amp; Drafting...">
+          {% csrf_token %}
+          <div class="card-heading" style="margin-bottom:8px; font-size:13.5px;">
+            <span>Draft Organic Answer (Abstract / Open-Ended Question)</span>
+            <span class="tag">Uses background + company site &amp; blog</span>
+          </div>
+          <div class="form-stack" style="gap:8px;">
+            <div class="field-group" style="margin-bottom:0;">
+              <label class="field-label" for="draft-question">Application Question</label>
+              <textarea id="draft-question" name="question" rows="2" placeholder="Paste any abstract or open-ended question from the application..." required></textarea>
+            </div>
+            <div class="form-grid-2">
+              <div class="field-group" style="margin-bottom:0;">
+                <label class="field-label" for="draft-extra-url">Company / Engineering Blog URL (optional)</label>
+                <input type="url" id="draft-extra-url" name="extra_url" placeholder="https://company.com/engineering/post">
+              </div>
+              <div class="field-group" style="margin-bottom:0;">
+                <label class="field-label" for="draft-extra-notes">Angle or Personal Note (optional)</label>
+                <input type="text" id="draft-extra-notes" name="extra_notes" placeholder="e.g. Mention Twine load testing or using their product">
+              </div>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-draft-answer">Generate Organic Answer</button>
+            </div>
+          </div>
+        </form>
+        {% for item in packet.form_answers_json %}
+        <div class="qa-item">
+          <div class="qa-head">
+            <div class="qa-question">
+              {{ item.question }}
+              {% if item.custom %}<span class="tag tag-match" style="margin-left:6px; font-size:10.5px;">Custom Draft</span>{% endif %}
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-copy-text="{{ item.answer }}">Copy</button>
+          </div>
+          <p class="qa-answer">{{ item.answer }}</p>
+          {% if item.sources %}
+          <div class="tag-row" style="margin-top:6px;">
+            {% for src in item.sources %}
+            <a href="{{ src.url }}" target="_blank" rel="noopener" class="tag" style="font-size:11px; text-decoration:none;">{{ src.label }} ↗</a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="tab-panel" data-tab-panel="edit">
+        <form method="post" action="{% url 'core:edit_packet' packet.pk %}" class="form-stack" data-busy-label="Rebuilding PDFs...">
+          {% csrf_token %}
+          <div class="field-group">
+            <label class="field-label" for="edit-headline">Tailored Headline</label>
+            <input type="text" id="edit-headline" name="tailored_headline" value="{{ packet.tailored_headline }}">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="edit-summary">Tailored Summary</label>
+            <textarea id="edit-summary" name="tailored_summary" rows="4">{{ packet.tailored_summary }}</textarea>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="edit-cover">Cover Letter</label>
+            <textarea id="edit-cover" name="cover_letter_text" rows="11">{{ packet.cover_letter_text }}</textarea>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">Save Edits &amp; Regenerate PDFs</button>
+          </div>
+        </form>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:32px 20px;">
+        <h2>No tailored packet yet</h2>
+        <p>Click <strong>Tailor Resume &amp; Cover Letter</strong> to reorder your matching experience bullets, boost keyword alignment, generate clean ATS-friendly PDFs, and draft form Q&amp;A answers.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Human-in-the-loop Playwright Pre-fill -->
+    <section class="surface-card" id="apply-section">
+      <div class="card-heading">
+        <span>Human-in-the-Loop Application Pre-fill</span>
+        <span class="tag">Always pauses before Submit</span>
+      </div>
+      <p class="muted mb-12">
+        Opens a visible Chromium window (with a persistent profile so ATS logins stay saved), pre-fills your details, attaches your tailored PDFs, and pauses before Submit so you can review and submit manually.
+      </p>
+
+      <div class="flex-row mb-12" style="flex-wrap:wrap; gap:8px;">
+        <form method="post" action="{% url 'core:launch_browser_apply' job.pk %}" data-busy-label="Launching Browser...">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary" id="btn-launch-browser">Open &amp; Pre-fill in Browser</button>
+        </form>
+        {% if job.status != 'applied' %}
+        <form method="post" action="{% url 'core:update_job_status' job.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="status" value="applied">
+          <button type="submit" class="btn btn-secondary btn-sm" id="btn-mark-applied-quick">Mark Applied</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'core:prefill_preview' job.pk %}" data-busy-label="Running Playwright...">
+          {% csrf_token %}
+          <input type="hidden" name="target" value="demo">
+          <button type="submit" class="btn btn-secondary btn-sm" id="btn-prefill-demo">Test on Demo ATS</button>
+        </form>
+        <form method="post" action="{% url 'core:prefill_preview' job.pk %}" data-busy-label="Running Playwright...">
+          {% csrf_token %}
+          <input type="hidden" name="target" value="live">
+          <button type="submit" class="btn btn-ghost btn-sm" id="btn-prefill-live">Dry-Run Screenshot</button>
+        </form>
+      </div>
+
+      <details class="muted" style="font-size:12.5px;">
+        <summary style="cursor:pointer;">Or run via terminal CLI</summary>
+        <div class="cli-box mt-12">
+          <code>{{ cli_command }}</code>
+          <button type="button" class="btn btn-secondary btn-sm" data-copy-text="{{ cli_command }}">Copy CLI</button>
+        </div>
+      </details>
+
+      {% if attempts %}
+      <div class="mt-16">
+        {% for attempt in attempts %}
+        <div class="qa-item">
+          <div class="qa-head">
+            <div>
+              <strong>Attempt #{{ attempt.pk }}</strong>
+              <span class="tag mono">{{ attempt.get_mode_display }}</span>
+              <span class="tag {% if attempt.status == 'prefilled_paused' or attempt.status == 'completed' %}tag-match{% elif attempt.status == 'failed' %}tag-status-rejected{% else %}tag-miss{% endif %}">
+                {{ attempt.get_status_display }}
+              </span>
+            </div>
+            <span class="muted" style="font-size:12px;">{{ attempt.created_at|date:"M j, g:i A" }}</span>
+          </div>
+          <p class="qa-answer">{{ attempt.notes }}</p>
+          {% if attempt.filled_fields_json %}
+          <div class="tag-row mt-12">
+            {% for f in attempt.filled_fields_json %}
+            <span class="tag tag-match">Filled: {{ f.field }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if attempt.missing_saved %}
+          <div class="tag-row mt-12">
+            {% for item in attempt.missing_saved %}
+            <span class="tag tag-match" title="{{ item.label }} -> {{ item.answer }}">Saved rule: {{ item.label|truncatechars:42 }} → {{ item.answer|truncatechars:24 }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if attempt.missing_pending %}
+          <form method="post" action="{% url 'core:save_common_answer' %}" class="mt-12" style="padding-top:10px; border-top:1px solid var(--border-hairline);">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{% url 'core:job_detail' job.pk %}#apply-section">
+            <div class="flex-between" style="margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+              <span class="muted" style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">
+                Still needs your input ({{ attempt.missing_pending|length }}) — fill any repeatable answers &amp; save together
+              </span>
+              <button type="submit" class="btn btn-secondary btn-sm">Save All Rules</button>
+            </div>
+            {% for label in attempt.missing_pending %}
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+              <input type="hidden" name="question_label" value="{{ label }}">
+              <span style="flex:1 1 240px; font-size:12.5px;">{{ label }}</span>
+              <input type="text" name="answer_value" placeholder="Leave blank or save answer for next time..." style="flex:0 1 220px; padding:4px 8px; font-size:12.5px;">
+              {% if packet %}
+              <button type="button" class="btn btn-ghost btn-sm" data-draft-question="{{ label }}" title="Generate an organic answer using your background + company site &amp; blog">Draft</button>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </form>
+          {% elif attempt.missing_fields_json and attempt.missing_saved %}
+          <p class="muted mt-12" style="font-size:12.5px;">All unanswered fields from this run now have saved auto-fill rules.</p>
+          {% endif %}
+          {% if attempt.screenshot_path %}
+          <a href="{% url 'core:attempt_screenshot' attempt.pk %}" target="_blank">
+            <img class="attempt-shot" src="{% url 'core:attempt_screenshot' attempt.pk %}" alt="Playwright pre-fill verification screenshot">
+          </a>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Full Job Description -->
+    <section class="surface-card">
+      <div class="card-heading">
+        <span>Job Description</span>
+        {% if job.department %}<span class="muted" style="font-weight:400; font-size:12.5px;">{{ job.department }}</span>{% endif %}
+      </div>
+      <div class="jd-body">
+        {% if safe_description_html %}
+          {{ safe_description_html|safe }}
+        {% else %}
+          <pre style="white-space:pre-wrap; font-family:inherit; margin:0;">{{ job.description_text }}</pre>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <!-- Right Sidebar -->
+  <aside>
+    <section class="surface-card">
+      <div class="card-heading">
+        <span>Fit Score</span>
+        <span class="score-badge {{ job.fit_tier }}" style="width:46px;height:46px;">
+          <strong style="font-size:16px;">{{ job.fit_score }}</strong>
+        </span>
+      </div>
+      <p class="muted" style="font-size:13px; margin:0 0 12px;">{{ job.match_summary }}</p>
+
+      <div class="breakdown-list">
+        {% for label, score, max_score in breakdown_rows %}
+        <div>
+          <div class="breakdown-row-head">
+            <span>{{ label }}</span>
+            <span class="mono">{{ score }} / {{ max_score }}</span>
+          </div>
+          <div class="breakdown-track">
+            <div class="breakdown-fill" style="width: {% widthratio score max_score 100 %}%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="surface-card">
+      <div class="card-heading">Matched Keywords ({{ job.matched_keywords_json|length }})</div>
+      <div class="tag-row">
+        {% for kw in job.matched_keywords_json %}
+        <span class="tag tag-match">{{ kw }}</span>
+        {% empty %}
+        <span class="muted">None detected yet</span>
+        {% endfor %}
+      </div>
+
+      <div class="card-heading mt-16">Missing / Growth Keywords ({{ job.missing_keywords_json|length }})</div>
+      <div class="tag-row">
+        {% for kw in job.missing_keywords_json %}
+        <span class="tag tag-miss">{{ kw }}</span>
+        {% empty %}
+        <span class="muted">Strong coverage!</span>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="surface-card">
+      <div class="card-heading">Application Status &amp; Notes</div>
+      <form method="post" action="{% url 'core:update_job_status' job.pk %}" class="form-stack">
+        {% csrf_token %}
+        <div class="field-group">
+          <label class="field-label" for="job-status-select">Status</label>
+          <select id="job-status-select" name="status">
+            {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if job.status == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="job-notes">Notes (referrals, recruiter, follow-ups)</label>
+          <textarea id="job-notes" name="notes" rows="4" placeholder="Add notes about this application...">{{ job.notes }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Status &amp; Notes</button>
+      </form>
+      {% if job.applied_at %}
+      <p class="muted mt-12" style="font-size:12px;">Marked applied on {{ job.applied_at|date:"M j, Y g:i A" }}</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

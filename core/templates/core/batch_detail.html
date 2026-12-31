@@ -1,0 +1,99 @@
+{% extends "core/base.html" %}
+{% block title %}Batch #{{ batch.pk }} ({{ jobs|length }} Roles) — JobPilot{% endblock %}
+
+{% block content %}
+<div class="mb-12 flex-between">
+  <a href="{% url 'core:jobs_list' %}" class="btn btn-ghost btn-sm">← Back to Open Roles</a>
+  <a href="{% url 'core:batches_list' %}" class="btn btn-ghost btn-sm">All Batches</a>
+</div>
+
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Batch Apply #{{ batch.pk }}</h1>
+    <p class="page-subtitle">
+      {{ jobs|length }} selected role{{ jobs|length|pluralize }} tailored and queued ·
+      Playwright opens every application in <strong>one browser window with separate tabs</strong> and always pauses before Submit.
+    </p>
+  </div>
+  <div class="flex-row">
+    <form method="post" action="{% url 'core:batch_prefill_demo' batch.pk %}" data-busy-label="Pre-filling Tabs...">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-secondary" id="btn-batch-prefill-demo">Test All on Demo ATS</button>
+    </form>
+    <form method="post" action="{% url 'core:batch_mark_applied' batch.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary" id="btn-batch-mark-applied">Mark All Applied &amp; Log</button>
+    </form>
+  </div>
+</section>
+
+<section class="surface-card mb-12">
+  <div class="card-heading">
+    <span>Launch Multi-Tab Pre-fill in Browser</span>
+    <span class="tag">{{ batch.get_status_display }}</span>
+  </div>
+  <p class="muted mb-12">
+    Opens all {{ jobs|length }} role{{ jobs|length|pluralize }} as pre-filled tabs in one persistent Chromium window with tailored PDFs attached and pauses before Submit. When you finish submitting, click <strong>Mark All Applied &amp; Log</strong> above.
+  </p>
+  <div class="flex-row mb-12">
+    <form method="post" action="{% url 'core:batch_launch_browser_apply' batch.pk %}" data-busy-label="Launching Browser...">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary" id="btn-batch-launch-browser">Open All Tabs &amp; Pre-fill in Browser</button>
+    </form>
+  </div>
+  <details class="muted" style="font-size:12.5px;">
+    <summary style="cursor:pointer;">Or run via terminal CLI</summary>
+    <div class="cli-box mt-12">
+      <code>{{ cli_command }}</code>
+      <button type="button" class="btn btn-secondary btn-sm" data-copy-text="{{ cli_command }}">Copy CLI</button>
+    </div>
+  </details>
+</section>
+
+<section class="jobs-grid" aria-label="Jobs in batch">
+  {% for item in items %}
+  <article class="surface-card" style="margin-top:0;">
+    <div class="flex-between">
+      <div class="flex-row" style="gap:12px;">
+        <div class="score-badge {{ item.job.fit_tier }}" style="width:48px;height:48px;">
+          <strong style="font-size:16px;">{{ item.job.fit_score }}</strong>
+        </div>
+        <div>
+          <div class="job-title-line">
+            <a href="{% url 'core:job_detail' item.job.pk %}" class="job-title-link">{{ item.job.title }}</a>
+            <span class="job-company">{{ item.job.company }}</span>
+            <span class="tag tag-status tag-status-{{ item.job.status }}">{{ item.job.get_status_display }}</span>
+          </div>
+          <div class="job-meta-line" style="margin-bottom:0;">
+            <span>{{ item.job.location|default:"Unspecified" }}</span>
+            <span class="job-meta-salary">{{ item.job.salary_display }}</span>
+            <span class="mono">#{{ item.job.pk }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-row">
+        {% if item.packet %}
+        <a href="{% url 'core:packet_pdf' item.packet.pk 'resume' %}" target="_blank" class="btn btn-secondary btn-sm">Resume PDF</a>
+        <a href="{% url 'core:packet_pdf' item.packet.pk 'cover' %}" target="_blank" class="btn btn-secondary btn-sm">Cover PDF</a>
+        {% endif %}
+        <a href="{{ item.job.effective_apply_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Posting ↗</a>
+      </div>
+    </div>
+
+    {% if item.attempt %}
+    <div class="mt-12" style="padding-top:10px; border-top:1px solid var(--border-hairline);">
+      <div class="flex-between">
+        <span class="muted" style="font-size:12.5px;">
+          Latest pre-fill: <strong>{{ item.attempt.get_status_display }}</strong> — {{ item.attempt.notes }}
+        </span>
+        {% if item.attempt.screenshot_path %}
+        <a href="{% url 'core:attempt_screenshot' item.attempt.pk %}" target="_blank" class="btn btn-ghost btn-sm">View Screenshot ↗</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

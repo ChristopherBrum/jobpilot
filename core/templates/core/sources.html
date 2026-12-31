@@ -1,0 +1,162 @@
+{% extends "core/base.html" %}
+{% block title %}Sources &amp; Pipeline Runs — JobPilot{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Sources &amp; Pipeline Runs</h1>
+    <p class="page-subtitle">Manage public ATS boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable) and free job feeds feeding your pipeline.</p>
+  </div>
+  <form method="post" action="{% url 'core:trigger_pipeline' %}" data-busy-label="Syncing all...">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'core:sources' %}">
+    <button type="submit" class="btn btn-primary">Run Full Pipeline Now</button>
+  </form>
+</section>
+
+<div class="detail-layout sources-layout">
+  <div>
+    <section class="surface-card">
+      <div class="card-heading">Configured Sources ({{ sources|length }})</div>
+      <div class="data-table-wrap">
+        <table class="data-table mobile-stack-table sources-table">
+          <thead>
+            <tr>
+              <th>Company / Feed</th>
+              <th>Type</th>
+              <th>Slug / Key</th>
+              <th>Status</th>
+              <th>Roles</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for src in sources %}
+            <tr>
+              <td data-label="Company" class="mobile-stack-primary">
+                <strong>{{ src.name }}</strong>
+                {% if not src.is_active %}<span class="tag">Paused</span>{% endif %}
+                {% if src.last_error %}<div class="field-errors" style="max-width:220px;">{{ src.last_error|truncatechars:90 }}</div>{% endif %}
+              </td>
+              <td data-label="Type"><span class="tag">{{ src.get_source_type_display }}</span></td>
+              <td data-label="Slug / Key" class="mono" style="font-size:12px; word-break:break-word;">{{ src.identifier }}</td>
+              <td data-label="Status">
+                {% if src.last_status == 'ok' %}
+                <span class="tag tag-match">OK</span>
+                {% elif src.last_status == 'error' %}
+                <span class="tag tag-status-rejected">Error</span>
+                {% else %}
+                <span class="tag">Never</span>
+                {% endif %}
+              </td>
+              <td data-label="Roles" class="mono">{{ src.jobs_found_count }}</td>
+              <td data-label="Actions" class="mobile-stack-actions">
+                <div class="sources-action-row">
+                  <form method="post" action="{% url 'core:trigger_pipeline' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="source_id" value="{{ src.pk }}">
+                    <input type="hidden" name="next" value="{% url 'core:sources' %}">
+                    <button type="submit" class="btn btn-secondary btn-sm">Sync</button>
+                  </form>
+                  <form method="post" action="{% url 'core:toggle_source' src.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ghost btn-sm">{% if src.is_active %}Pause{% else %}Enable{% endif %}</button>
+                  </form>
+                  <form method="post" action="{% url 'core:delete_source' src.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ghost btn-sm btn-danger-ghost">Remove</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="surface-card">
+      <div class="card-heading">Recent Pipeline Runs</div>
+      {% if runs %}
+      <div class="data-table-wrap">
+        <table class="data-table mobile-stack-table">
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Status</th>
+              <th>Sources</th>
+              <th>Fetched</th>
+              <th>Added</th>
+              <th>Updated</th>
+              <th>Filtered</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in runs %}
+            <tr>
+              <td data-label="Run" class="mobile-stack-primary">#{{ run.pk }} <span class="muted" style="font-size:12px;">{{ run.started_at|date:"M j, g:i A" }}</span></td>
+              <td data-label="Status"><span class="tag {% if run.status == 'completed' %}tag-match{% elif run.status == 'partial' %}tag-miss{% else %}tag-status-rejected{% endif %}">{{ run.get_status_display }}</span></td>
+              <td data-label="Sources" class="mono">{{ run.sources_checked }}</td>
+              <td data-label="Fetched" class="mono">{{ run.jobs_fetched }}</td>
+              <td data-label="Added" class="mono" style="color:var(--accent); font-weight:600;">+{{ run.jobs_added }}</td>
+              <td data-label="Updated" class="mono">{{ run.jobs_updated }}</td>
+              <td data-label="Filtered" class="mono muted">{{ run.jobs_filtered_out }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No runs recorded yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside>
+    <section class="surface-card">
+      <div class="card-heading">Bulk Import ATS Boards</div>
+      <p class="muted" style="font-size:13px; margin:0 0 12px;">
+        Paste one board URL or shorthand per line (auto-detects Greenhouse, Lever, Ashby, SmartRecruiters, and Workable). Optional name prefix: <code>Name | url_or_slug</code>.
+      </p>
+      <form method="post" action="{% url 'core:bulk_import_sources' %}" class="form-stack" data-busy-label="Importing Boards...">
+        {% csrf_token %}
+        <div class="field-group">
+          <label class="field-label" for="bulk-boards-text">Board URLs or shorthand</label>
+          <textarea id="bulk-boards-text" name="boards_text" rows="7" class="mono-area" placeholder="https://boards.greenhouse.io/acme&#10;https://jobs.ashbyhq.com/example&#10;lever:wealthfront&#10;My Startup | workable:mystartup&#10;# lines starting with # are ignored"></textarea>
+        </div>
+        <label class="checkbox-inline" style="font-size:12.5px;">
+          <input type="checkbox" name="verify_live" value="1"> Verify each board is live with open jobs before adding
+        </label>
+        <button type="submit" class="btn btn-primary" id="btn-bulk-import">Import Boards</button>
+      </form>
+    </section>
+
+    <section class="surface-card">
+      <div class="card-heading">Add Target Company or Feed</div>
+      <p class="muted" style="font-size:13px; margin:0 0 12px;">
+        Add any company using Greenhouse, Lever, Ashby, SmartRecruiters, or Workable by entering its board slug from the job board URL (e.g. <code>boards.greenhouse.io/<b>gusto</b></code>).
+      </p>
+      <form method="post" class="form-stack">
+        {% csrf_token %}
+        <div class="field-group">
+          <label class="field-label" for="{{ form.name.id_for_label }}">Display name</label>
+          {{ form.name }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.source_type.id_for_label }}">Source type</label>
+          {{ form.source_type }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.identifier.id_for_label }}">Board slug / feed key</label>
+          {{ form.identifier }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.website_url.id_for_label }}">Careers URL (optional)</label>
+          {{ form.website_url }}
+        </div>
+        <button type="submit" class="btn btn-secondary">Add Single Source</button>
+      </form>
+    </section>
+  </aside>
+</div>
+{% endblock %}

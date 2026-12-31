@@ -1,0 +1,80 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}JobPilot — Software Engineering Job Pipeline &amp; Application Studio{% endblock %}</title>
+  <meta name="description" content="Personal software engineering job discovery pipeline, ATS keyword matcher, resume &amp; cover letter tailoring studio, and human-in-the-loop Playwright pre-filler.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231C5D49'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='19' font-weight='600' fill='%23FFFFFF'%3EJ%3C/text%3E%3C/svg%3E">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("jobpilot-theme");
+        const dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      } catch {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'core/css/app.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="{% url 'core:jobs_list' %}" class="brand" id="nav-brand">
+        <span class="brand-mark">J</span>
+        <span class="brand-name">JobPilot</span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Primary">
+        <a href="{% url 'core:jobs_list' %}" id="nav-jobs" class="nav-link {% if nav_active == 'jobs' %}active{% endif %}">Jobs</a>
+        <a href="{% url 'core:applications_list' %}" id="nav-applications" class="nav-link {% if nav_active == 'applications' %}active{% endif %}">Applications</a>
+        <a href="{% url 'core:manual_import' %}" id="nav-import" class="nav-link {% if nav_active == 'import' %}active{% endif %}">Import URL / JD</a>
+        <a href="{% url 'core:sources' %}" id="nav-sources" class="nav-link {% if nav_active == 'sources' %}active{% endif %}">Sources &amp; Runs</a>
+        <a href="{% url 'core:profile' %}" id="nav-profile" class="nav-link {% if nav_active == 'profile' %}active{% endif %}">Profile &amp; Resume</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="llm-indicator {% if llm_status.is_llm_live %}live{% endif %}" title="Configured tailoring engine">
+          {% if llm_status.is_llm_live %}AI: {{ llm_status.active }}{% else %}Keyword mode (no API key){% endif %}
+        </span>
+        <button type="button" class="theme-toggle" id="btn-theme-toggle" aria-label="Toggle dark mode" aria-pressed="false" title="Toggle light / dark mode">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+        </button>
+        <form method="post" action="{% url 'core:trigger_pipeline' %}" data-busy-label="Syncing...">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-sync-pipeline">Sync Jobs</button>
+        </form>
+        <button type="button" class="nav-toggle" id="btn-nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="main-nav">
+          <span class="nav-toggle-bars" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    {% if messages %}
+    <div class="messages-stack" role="status" aria-live="polite">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}">
+        <span>{{ message }}</span>
+        <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if active_profile and active_profile.is_placeholder and nav_active != 'profile' %}
+    <div class="notice-banner">
+      <span><strong>Placeholder profile active.</strong> Upload your resume PDF or edit your details before applying{% if not llm_status.is_llm_live %} (and optionally add an LLM key in <code>.env</code>){% endif %}.</span>
+      <a href="{% url 'core:profile' %}" class="btn btn-secondary btn-sm">Finish Setup</a>
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{% static 'core/js/app.js' %}"></script>
+</body>
+</html>

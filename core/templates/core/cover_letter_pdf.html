@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ profile.full_name }} — Cover Letter ({{ job.company }})</title>
+  <style>
+    @page { size: letter; margin: 0.85in 0.95in; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1F2429;
+      font-size: 10.5pt;
+      line-height: 1.62;
+      background: #FFFFFF;
+      -webkit-font-smoothing: antialiased;
+    }
+    p {
+      margin: 0 0 14px;
+      white-space: pre-line;
+    }
+    p:last-child {
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  {% for paragraph in cover_paragraphs %}
+    <p>{{ paragraph }}</p>
+  {% endfor %}
+</body>
+</html>

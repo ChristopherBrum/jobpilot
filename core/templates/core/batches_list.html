@@ -1,0 +1,47 @@
+{% extends "core/base.html" %}
+{% block title %}Batch Apply Sessions — JobPilot{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Batch Apply Sessions</h1>
+    <p class="page-subtitle">Revisit multi-role tailor &amp; pre-fill queues created from the Open Roles feed.</p>
+  </div>
+  <a href="{% url 'core:jobs_list' %}" class="btn btn-primary">Select Jobs</a>
+</section>
+
+{% if batches %}
+<section class="surface-card">
+  <div class="data-table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Batch</th>
+          <th>Status</th>
+          <th>Roles</th>
+          <th>Created</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr>
+          <td><strong>Batch #{{ b.pk }}</strong></td>
+          <td><span class="tag">{{ b.get_status_display }}</span></td>
+          <td class="mono">{{ b.jobs.count }}</td>
+          <td class="muted">{{ b.created_at|date:"M j, Y g:i A" }}</td>
+          <td><a href="{% url 'core:batch_detail' b.pk %}" class="btn btn-secondary btn-sm">Open Workspace</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="empty-state">
+  <h2>No batch sessions yet</h2>
+  <p>Check two or more roles on the Open Roles feed and click <strong>Tailor &amp; Prepare Batch Apply</strong> to create your first multi-tab queue.</p>
+  <a href="{% url 'core:jobs_list' %}" class="btn btn-primary">Go to Open Roles</a>
+</section>
+{% endif %}
+{% endblock %}

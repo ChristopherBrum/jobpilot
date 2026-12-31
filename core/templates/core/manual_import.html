@@ -1,0 +1,73 @@
+{% extends "core/base.html" %}
+{% block title %}Import Job URL or Description — JobPilot{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Import a Job</h1>
+    <p class="page-subtitle">Found a role on LinkedIn, Wellfound, Welcome to the Jungle, or a company career page? Paste the URL or use the 1-click bookmarklet to score, track, and tailor immediately.</p>
+  </div>
+</section>
+
+<div class="detail-layout">
+  <section class="surface-card">
+    <form method="post" class="form-stack" data-busy-label="Importing &amp; Scoring...">
+      {% csrf_token %}
+      <div class="field-group">
+        <label class="field-label" for="{{ form.url.id_for_label }}">{{ form.url.label }}</label>
+        {{ form.url }}
+        {% if form.url.errors %}<div class="field-errors">{{ form.url.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+          {{ form.title }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.company.id_for_label }}">{{ form.company.label }}</label>
+          {{ form.company }}
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.location.id_for_label }}">{{ form.location.label }}</label>
+          {{ form.location }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.salary_text.id_for_label }}">{{ form.salary_text.label }}</label>
+          {{ form.salary_text }}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="{{ form.description_text.id_for_label }}">{{ form.description_text.label }}</label>
+        {{ form.description_text }}
+      </div>
+
+      <div class="flex-row">
+        <button type="submit" class="btn btn-primary">Import &amp; Score Role</button>
+        <a href="{% url 'core:jobs_list' %}" class="btn btn-ghost">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  <aside>
+    <section class="surface-card">
+      <div class="card-heading">1-Click Browser Bookmarklet</div>
+      <p class="muted" style="font-size:13px; margin:0 0 12px;">
+        Drag this button onto your bookmarks bar. On any job posting page, click it to open JobPilot with the URL and title pre-filled in a new tab.
+      </p>
+      <div class="flex-row mb-12" style="gap:8px; flex-wrap:wrap;">
+        <a href="{{ bookmarklet_js }}" class="btn btn-primary" id="jobpilot-bookmarklet" title="Drag to your bookmarks bar" onclick="return false;" style="cursor:grab;">+ Save to JobPilot</a>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-text="{{ bookmarklet_js }}">Copy Code</button>
+      </div>
+      <p class="muted" style="font-size:12px; margin:0; line-height:1.5;">
+        Points to <code class="mono">{{ base_import_url }}</code>.<br>
+        <strong>Tip:</strong> On LinkedIn, Wellfound, or Welcome to the Jungle, click through to the company's direct ATS page (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) first for automatic JD fetching and Playwright pre-fill.
+      </p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

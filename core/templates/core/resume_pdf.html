@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ profile.full_name }} — Resume ({{ job.company }})</title>
+  <style>
+    @page { size: letter; margin: 0.44in 0.50in; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #FFFFFF;
+    }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1A1F24;
+      font-size: 8.3pt;
+      line-height: 1.33;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header: Name -> clean Title -> single-line Contact */
+    .header {
+      padding-bottom: 7px;
+      margin-bottom: 9px;
+      border-bottom: 1.4px solid #1C5D49;
+    }
+    h1 {
+      margin: 0 0 1.5px;
+      font-size: 20.5pt;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.06;
+      color: #111518;
+    }
+    .headline {
+      margin: 0 0 3px;
+      font-size: 9.8pt;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+      color: #1C5D49;
+    }
+    .contact {
+      display: flex;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      align-items: center;
+      gap: 0 6px;
+      font-size: 7.75pt;
+      color: #4A545E;
+      overflow: hidden;
+    }
+    .contact span::after {
+      content: "•";
+      margin-left: 6px;
+      color: #B4BCC4;
+      font-size: 6.8pt;
+    }
+    .contact span:last-child::after { content: ""; margin: 0; }
+    .contact a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    /* Sections */
+    section {
+      margin-bottom: 8.5px;
+    }
+    section:last-child {
+      margin-bottom: 0;
+    }
+    h2 {
+      margin: 0 0 4.5px;
+      font-size: 7.7pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #1C5D49;
+      border-bottom: 0.9px solid #D3D0C8;
+      padding-bottom: 1.5px;
+      break-after: avoid;
+    }
+
+    /* Summary */
+    .summary {
+      margin: 0;
+      font-size: 8.2pt;
+      line-height: 1.36;
+      color: #262D33;
+    }
+
+    /* Experience */
+    .role {
+      margin-bottom: 7px;
+      page-break-inside: avoid;
+    }
+    .role:last-child {
+      margin-bottom: 0;
+    }
+    .role-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 1px;
+    }
+    .role-title {
+      font-weight: 700;
+      font-size: 8.7pt;
+      color: #111518;
+      letter-spacing: -0.005em;
+    }
+    .role-company {
+      font-weight: 600;
+      color: #2D353C;
+    }
+    .role-meta {
+      font-size: 7.8pt;
+      font-weight: 600;
+      color: #3E4851;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .role-subtitle {
+      margin: 0 0 2.5px;
+      font-size: 7.75pt;
+      font-style: italic;
+      line-height: 1.28;
+      color: #55606A;
+    }
+    ul {
+      margin: 0;
+      padding-left: 13px;
+    }
+    li {
+      margin-bottom: 1.8px;
+      font-size: 8.05pt;
+      line-height: 1.31;
+      color: #22282E;
+      orphans: 2;
+      widows: 2;
+    }
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Projects */
+    .project {
+      margin-bottom: 4.5px;
+      page-break-inside: avoid;
+    }
+    .project:last-child { margin-bottom: 0; }
+    .project-head {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 0.5px;
+    }
+    .project-name {
+      font-weight: 700;
+      font-size: 8.35pt;
+      color: #111518;
+    }
+    .project-tech {
+      font-size: 7.65pt;
+      font-style: italic;
+      color: #5A636C;
+    }
+    .project p {
+      margin: 0;
+      font-size: 8.05pt;
+      line-height: 1.3;
+      color: #262D33;
+    }
+
+    /* Education & Certifications */
+    .edu-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 8.3pt;
+      margin-bottom: 2px;
+      color: #1A1F24;
+    }
+    .edu-row:last-child { margin-bottom: 0; }
+    .edu-row strong { font-weight: 700; color: #111518; }
+
+    /* Technical Skills Grid (clean left-aligned labels) */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: 136px 1fr;
+      row-gap: 2.5px;
+      column-gap: 12px;
+      align-items: baseline;
+    }
+    .skill-cat {
+      font-size: 7.45pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #1C5D49;
+      white-space: nowrap;
+    }
+    .skill-items {
+      font-size: 7.95pt;
+      line-height: 1.3;
+      color: #262D33;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>{{ profile.full_name }}</h1>
+    <p class="headline">{{ header_title }}</p>
+    <div class="contact">
+      {% for entry in contact_entries %}<span>{% if entry.href %}<a href="{{ entry.href }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span>{% endfor %}
+    </div>
+  </header>
+
+  {% if packet.tailored_summary %}
+  <section>
+    <h2>Summary</h2>
+    <p class="summary">{{ packet.tailored_summary }}</p>
+  </section>
+  {% endif %}
+
+  {% if packet.tailored_experience_json %}
+  <section>
+    <h2>Experience</h2>
+    {% for role in packet.tailored_experience_json %}
+    <div class="role">
+      <div class="role-head">
+        <span class="role-title">{{ role.title }}{% if role.company %}, <span class="role-company">{{ role.company }}</span>{% endif %}</span>
+        <span class="role-meta">{% if role.location %}{{ role.location }} · {% endif %}{{ role.dates }}</span>
+      </div>
+      {% if role.subtitle %}
+      <p class="role-subtitle">{{ role.subtitle }}</p>
+      {% endif %}
+      {% if role.bullets %}
+      <ul>
+        {% for bullet in role.bullets %}
+        <li>{{ bullet }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if packet.tailored_projects_json %}
+  <section>
+    <h2>Projects</h2>
+    {% for project in packet.tailored_projects_json %}
+    <div class="project">
+      <div class="project-head">
+        <span class="project-name">{{ project.name }}</span>
+        {% if project.tech %}<span class="project-tech">({{ project.tech }})</span>{% endif %}
+      </div>
+      <p>{{ project.description }}</p>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if profile.ai_workflow %}
+  <section>
+    <h2>AI-Augmented Workflow</h2>
+    <ul>
+      <li>{{ profile.ai_workflow }}</li>
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if profile.education_json %}
+  <section>
+    <h2>Education</h2>
+    {% for edu in profile.education_json %}
+    <div class="edu-row">
+      <span><strong>{{ edu.school }}</strong>, {{ edu.degree }}</span>
+      <span class="role-meta">{{ edu.dates }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if cert_items %}
+  <section>
+    <h2>Certifications</h2>
+    {% for cert in cert_items %}
+    <div class="edu-row">
+      <span><strong>{{ cert.name }}</strong></span>
+      {% if cert.year %}<span class="role-meta">{{ cert.year }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if packet.tailored_skills_json %}
+  <section>
+    <h2>Skills</h2>
+    <div class="skills-grid">
+      {% for category, items in packet.tailored_skills_json.items %}
+        {% if items %}
+        <div class="skill-cat">{{ category }}</div>
+        <div class="skill-items">{{ items|join:", " }}</div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</body>
+</html>

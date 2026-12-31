@@ -1,0 +1,107 @@
+{% extends "core/base.html" %}
+{% block title %}Applications — JobPilot{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Applications</h1>
+    <p class="page-subtitle">Track every role you've applied to directly in JobPilot — including dates, statuses, notes, and tailored PDFs.</p>
+  </div>
+  <a href="{% url 'core:jobs_list' %}" class="btn btn-secondary">← Open Roles</a>
+</section>
+
+<section class="metrics-strip" aria-label="Application stats">
+  <div class="metric-card">
+    <div class="metric-label">Total Tracked</div>
+    <div class="metric-value">{{ counts.total }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Applied</div>
+    <div class="metric-value">{{ counts.applied }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Interviewing</div>
+    <div class="metric-value accent">{{ counts.interviewing }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Offers</div>
+    <div class="metric-value accent">{{ counts.offer }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Rejected</div>
+    <div class="metric-value">{{ counts.rejected }}</div>
+  </div>
+</section>
+
+<section class="filter-panel mb-12" aria-label="Filter applications">
+  <form method="get" action="{% url 'core:applications_list' %}" class="flex-row" style="flex-wrap:wrap; gap:10px; align-items:flex-end;">
+    <div class="field-group" style="margin-bottom:0; flex:1 1 240px;">
+      <label class="field-label" for="app-q">Search company, role, or notes</label>
+      <input type="search" id="app-q" name="q" value="{{ q }}" placeholder="Notion, Stripe, recruiter name...">
+    </div>
+    <div class="field-group" style="margin-bottom:0; flex:0 1 180px;">
+      <label class="field-label" for="app-status">Status</label>
+      <select id="app-status" name="status">
+        <option value="">All tracked</option>
+        {% for val, label in tracker_statuses %}
+        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'core:applications_list' %}" class="btn btn-ghost">Reset</a>
+  </form>
+</section>
+
+{% if rows %}
+<div class="applications-list">
+  {% for item in rows %}
+  <article class="surface-card application-row">
+    <div class="application-main">
+      <div class="job-title-line">
+        <a href="{% url 'core:job_detail' item.job.pk %}" class="job-title-link">{{ item.job.title }}</a>
+        <span class="job-company">{{ item.job.company }}</span>
+        <span class="tag tag-status tag-status-{{ item.job.status }}">{{ item.job.get_status_display }}</span>
+      </div>
+      <div class="job-meta-line" style="margin-bottom:0;">
+        <span>{{ item.job.location|default:"Unspecified" }}</span>
+        <span class="job-meta-salary">{{ item.job.salary_display }}</span>
+        {% if item.job.applied_at %}<span>Applied {{ item.job.applied_at|date:"M j, Y" }}</span>{% endif %}
+      </div>
+      {% if item.job.notes %}
+      <p class="muted" style="font-size:12.5px; margin:8px 0 0;">{{ item.job.notes|truncatechars:220 }}</p>
+      {% endif %}
+    </div>
+
+    <form method="post" action="{% url 'core:update_job_status' item.job.pk %}" class="application-status-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <select name="status" aria-label="Status for {{ item.job.title }}">
+        {% for val, label in tracker_statuses %}
+        <option value="{{ val }}" {% if item.job.status == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Update</button>
+    </form>
+
+    <div class="application-links">
+      {% if item.packet %}
+      <a href="{% url 'core:packet_pdf' item.packet.pk 'resume' %}" target="_blank" class="btn btn-ghost btn-sm">Resume PDF</a>
+      <a href="{% url 'core:packet_pdf' item.packet.pk 'cover' %}" target="_blank" class="btn btn-ghost btn-sm">Cover PDF</a>
+      {% else %}
+      <span class="application-link-spacer" aria-hidden="true"></span>
+      <span class="application-link-spacer" aria-hidden="true"></span>
+      {% endif %}
+      <a href="{{ item.job.effective_apply_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Posting ↗</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <h2>No tracked applications yet</h2>
+  <p>Once you apply to a role, click <strong>Mark Applied</strong> on its page (or on a batch) and it will appear here automatically while clearing out of Open Roles.</p>
+  <a href="{% url 'core:jobs_list' %}" class="btn btn-primary">Browse Open Roles</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,418 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}Profile &amp; Master Resume — JobPilot{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Profile &amp; Master Resume</h1>
+    <p class="page-subtitle">Saving automatically re-scores every tracked job against your updated skills, locations, and salary floor.</p>
+  </div>
+  <span class="llm-indicator {% if llm_status.is_llm_live %}live{% endif %}">
+    Tailoring engine: {% if llm_status.is_llm_live %}{{ llm_status.active }} ({{ llm_status.model }}){% else %}deterministic keyword optimizer{% endif %}
+  </span>
+</section>
+
+<nav class="profile-jump-bar" aria-label="Profile sections">
+  {% if setup_checklist %}<a href="#setup-checklist-card" class="chip">1. Setup</a>{% endif %}
+  <a href="#import-resume-card" class="chip">2. Import Resume</a>
+  <a href="#section-identity" class="chip">3. Identity</a>
+  <a href="#section-preferences" class="chip">4. Preferences</a>
+  <a href="#section-resume" class="chip">5. Resume &amp; Voice</a>
+  <a href="#section-autofill" class="chip">6. Auto-Fill Answers</a>
+</nav>
+
+{% if setup_checklist %}
+<section class="surface-card profile-section-card" id="setup-checklist-card">
+  <div class="profile-section-head">
+    <div>
+      <div class="profile-step-row">
+        <span class="profile-step-badge">Step 1</span>
+        <h2 class="profile-section-title">Setup Checklist</h2>
+      </div>
+      <p class="profile-section-sub">Quick readiness check for your local profile, optional LLM key, Playwright browser, and job sources.</p>
+    </div>
+    <span class="tag {% if setup_checklist.all_ready %}tag-match{% else %}tag-miss{% endif %}">
+      {{ setup_checklist.done_count }} / {{ setup_checklist.total_count }} ready
+    </span>
+  </div>
+  <div class="form-grid-2" style="gap:10px; margin-bottom:14px;">
+    {% for item in setup_checklist.items %}
+    <div class="qa-item" style="padding:11px 13px; display:flex; gap:10px; align-items:flex-start;">
+      <span class="tag {% if item.ok %}tag-match{% else %}tag-miss{% endif %}" style="flex:0 0 auto; min-width:24px; text-align:center;">
+        {% if item.ok %}&#10003;{% else %}&#9675;{% endif %}
+      </span>
+      <div style="min-width:0;">
+        <div style="font-size:13px; font-weight:600;">{{ item.label }}</div>
+        <div class="muted" style="font-size:12px; word-break:break-word;">{{ item.detail }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <form method="post" action="{% url 'core:test_llm' %}" data-busy-label="Testing LLM..." style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-accent-outline btn-sm" id="btn-test-llm">Test LLM Key</button>
+    <span class="muted" style="font-size:12px;">Sends a tiny JSON ping to confirm your API key and model name work.</span>
+  </form>
+</section>
+{% endif %}
+
+<section class="surface-card profile-section-card" id="import-resume-card">
+  <div class="profile-section-head">
+    <div>
+      <div class="profile-step-row">
+        <span class="profile-step-badge">Step 2</span>
+        <h2 class="profile-section-title">Quick Setup: Import Resume (PDF or Text)</h2>
+      </div>
+      <p class="profile-section-sub">Upload a resume PDF or paste plain text to auto-fill contact info, summary, skills, experience, projects, education, and certifications. Your saved custom Q&amp;A rules and interests stay untouched.</p>
+    </div>
+    <span class="tag {% if llm_status.is_llm_live %}tag-match{% else %}tag-miss{% endif %}">
+      {% if llm_status.is_llm_live %}Full AI parse ({{ llm_status.active }}){% else %}Contact info + raw text{% endif %}
+    </span>
+  </div>
+  <form method="post" action="{% url 'core:import_resume' %}" enctype="multipart/form-data" class="form-stack" data-busy-label="Parsing resume...">
+    {% csrf_token %}
+    <div class="form-grid-2">
+      <div class="field-group" style="margin-bottom:0;">
+        <label class="field-label" for="id-resume-pdf">Resume PDF (optional)</label>
+        <input type="file" id="id-resume-pdf" name="resume_pdf" accept="application/pdf,.pdf">
+      </div>
+      <div class="field-group" style="margin-bottom:0;">
+        <label class="field-label" for="id-import-examples">Past Cover Letter Excerpts (optional)</label>
+        <textarea id="id-import-examples" name="cover_letter_examples" rows="2" placeholder="Paste 1 to 3 short paragraphs from cover letters you wrote yourself..."></textarea>
+      </div>
+    </div>
+    <div class="field-group" style="margin-bottom:0;">
+      <label class="field-label" for="id-resume-text">Or paste plain-text resume</label>
+      <textarea id="id-resume-text" name="resume_text" rows="4" placeholder="Paste your resume text here if you don't want to upload a PDF..."></textarea>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary" id="btn-import-resume">Auto-fill Profile from Resume</button>
+    </div>
+  </form>
+</section>
+
+<form method="post" id="profile-main-form" class="profile-form-cards">
+  {% csrf_token %}
+
+  <section class="surface-card profile-section-card" id="section-identity">
+    <div class="profile-section-head">
+      <div>
+        <div class="profile-step-row">
+          <span class="profile-step-badge">Step 3</span>
+          <h2 class="profile-section-title">Identity &amp; Contact</h2>
+        </div>
+        <p class="profile-section-sub">Rendered on the single-line contact header of your tailored resumes and used to pre-fill application forms.</p>
+      </div>
+    </div>
+    <div class="form-stack">
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.full_name.id_for_label }}">Full name</label>
+          {{ form.full_name }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.headline.id_for_label }}">Baseline headline</label>
+          {{ form.headline }}
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.email.id_for_label }}">Email</label>
+          {{ form.email }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.phone.id_for_label }}">Phone</label>
+          {{ form.phone }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.location.id_for_label }}">Current location</label>
+          {{ form.location }}
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.linkedin_url.id_for_label }}">LinkedIn URL</label>
+          {{ form.linkedin_url }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.github_url.id_for_label }}">GitHub URL</label>
+          {{ form.github_url }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.portfolio_url.id_for_label }}">Portfolio URL (optional)</label>
+          {{ form.portfolio_url }}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.secondary_portfolio_url.id_for_label }}">Secondary Project URL (optional)</label>
+          {{ form.secondary_portfolio_url }}
+          <span class="muted" style="font-size:12px;">Used automatically for "Other link" on roles matching the keywords to the right.</span>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.secondary_portfolio_keywords.id_for_label }}">Secondary URL trigger keywords</label>
+          {{ form.secondary_portfolio_keywords }}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="surface-card profile-section-card" id="section-preferences">
+    <div class="profile-section-head">
+      <div>
+        <div class="profile-step-row">
+          <span class="profile-step-badge">Step 4</span>
+          <h2 class="profile-section-title">Search Preferences &amp; Salary Floor</h2>
+        </div>
+        <p class="profile-section-sub">Controls how every role is scored, filtered, and displayed on Open Roles.</p>
+      </div>
+    </div>
+    <div class="form-stack">
+      <div class="form-grid-3">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.min_salary.id_for_label }}">Minimum base salary (USD)</label>
+          {{ form.min_salary }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.years_experience.id_for_label }}">Years of professional experience</label>
+          {{ form.years_experience }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.work_authorization.id_for_label }}">Work authorization</label>
+          {{ form.work_authorization }}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.preferred_locations_text.id_for_label }}">{{ form.preferred_locations_text.label }}</label>
+          {{ form.preferred_locations_text }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.willing_to_relocate_text.id_for_label }}">{{ form.willing_to_relocate_text.label }}</label>
+          {{ form.willing_to_relocate_text }}
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="{{ form.target_stacks_text.id_for_label }}">{{ form.target_stacks_text.label }}</label>
+        {{ form.target_stacks_text }}
+        <span class="muted" style="font-size:12px;">Your first 8 items become the quick-filter stack chips on Open Roles.</span>
+      </div>
+      <div class="flex-row" style="gap:20px;">
+        <label class="checkbox-inline">{{ form.prefer_remote }} Prefer remote roles</label>
+        <label class="checkbox-inline">{{ form.needs_sponsorship }} Require visa sponsorship</label>
+        <label class="checkbox-inline">{{ form.is_placeholder }} Still using placeholder resume</label>
+      </div>
+    </div>
+  </section>
+
+  <section class="surface-card profile-section-card" id="section-resume">
+    <div class="profile-section-head">
+      <div>
+        <div class="profile-step-row">
+          <span class="profile-step-badge">Step 5</span>
+          <h2 class="profile-section-title">Master Resume &amp; Writing Voice</h2>
+        </div>
+        <p class="profile-section-sub">Source of truth for tailored 1-page resumes, company-grounded cover letters, and open-ended Q&amp;A answers.</p>
+      </div>
+    </div>
+    <div class="form-stack">
+      <div class="profile-editor-block">
+        <label class="profile-editor-label" for="{{ form.summary.id_for_label }}">Summary</label>
+        {{ form.summary }}
+      </div>
+
+      <div class="profile-editor-block">
+        <div class="profile-editor-label">Skills by category</div>
+        <div id="skills-visual-editor" class="mb-12"></div>
+        <details class="muted" style="font-size:12px;" {% if form.skills_raw_json.errors %}open{% endif %}>
+          <summary style="cursor:pointer;">Edit raw Skills JSON (advanced)</summary>
+          <div class="mt-12">{{ form.skills_raw_json }}</div>
+        </details>
+        {% if form.skills_raw_json.errors %}<div class="field-errors">{{ form.skills_raw_json.errors }}</div>{% endif %}
+      </div>
+
+      <div class="profile-editor-block">
+        <div class="profile-editor-label">Experience</div>
+        <div id="experience-visual-editor" class="mb-12"></div>
+        <details class="muted" style="font-size:12px;" {% if form.experience_raw_json.errors %}open{% endif %}>
+          <summary style="cursor:pointer;">Edit raw Experience JSON (advanced)</summary>
+          <div class="mt-12">{{ form.experience_raw_json }}</div>
+        </details>
+        {% if form.experience_raw_json.errors %}<div class="field-errors">{{ form.experience_raw_json.errors }}</div>{% endif %}
+      </div>
+
+      <div class="profile-editor-block">
+        <div class="profile-editor-label">Projects</div>
+        <div id="projects-visual-editor" class="mb-12"></div>
+        <details class="muted" style="font-size:12px;" {% if form.projects_raw_json.errors %}open{% endif %}>
+          <summary style="cursor:pointer;">Edit raw Projects JSON (advanced)</summary>
+          <div class="mt-12">{{ form.projects_raw_json }}</div>
+        </details>
+        {% if form.projects_raw_json.errors %}<div class="field-errors">{{ form.projects_raw_json.errors }}</div>{% endif %}
+      </div>
+
+      <div class="profile-editor-block">
+        <div class="profile-editor-label">Education</div>
+        <div id="education-visual-editor" class="mb-12"></div>
+        <details class="muted" style="font-size:12px;" {% if form.education_raw_json.errors %}open{% endif %}>
+          <summary style="cursor:pointer;">Edit raw Education JSON (advanced)</summary>
+          <div class="mt-12">{{ form.education_raw_json }}</div>
+        </details>
+        {% if form.education_raw_json.errors %}<div class="field-errors">{{ form.education_raw_json.errors }}</div>{% endif %}
+      </div>
+
+      <div class="profile-editor-block">
+        <label class="profile-editor-label" for="{{ form.ai_workflow.id_for_label }}">AI-Augmented Workflow (optional)</label>
+        {{ form.ai_workflow }}
+        <span class="muted" style="font-size:12px;">Renders in its own concise section on your tailored resume when populated.</span>
+      </div>
+
+      <div class="profile-editor-block">
+        <label class="profile-editor-label" for="{{ form.voice_and_interests.id_for_label }}">Background, Interests &amp; Writing Voice</label>
+        {{ form.voice_and_interests }}
+        <span class="muted" style="font-size:12px;">Add hobbies, personal stories, or personality notes so cover letters and Q&amp;A connect naturally in your voice.</span>
+      </div>
+
+      <div class="profile-editor-block">
+        <label class="profile-editor-label" for="{{ form.cover_letter_examples.id_for_label }}">Cover Letter Writing Samples (optional)</label>
+        {{ form.cover_letter_examples }}
+        <span class="muted" style="font-size:12px;">Paste short excerpts from real cover letters or intros you've written so the LLM matches your exact tone.</span>
+      </div>
+
+      <div class="profile-editor-block">
+        <div class="profile-editor-label">Deterministic personal hooks (optional, used only without an LLM key)</div>
+        <div id="hooks-visual-editor" class="mb-12"></div>
+        <details class="muted" style="font-size:12px;" {% if form.personal_hooks_raw_json.errors %}open{% endif %}>
+          <summary style="cursor:pointer;">Edit raw Personal Hooks JSON (advanced)</summary>
+          <div class="mt-12">{{ form.personal_hooks_raw_json }}</div>
+        </details>
+        {% if form.personal_hooks_raw_json.errors %}<div class="field-errors">{{ form.personal_hooks_raw_json.errors }}</div>{% endif %}
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label" for="{{ form.certifications_text.id_for_label }}">{{ form.certifications_text.label }}</label>
+          {{ form.certifications_text }}
+        </div>
+        <div class="field-group" style="margin-bottom:0;">
+          <label class="field-label" for="{{ form.raw_resume_text.id_for_label }}">Raw resume text (optional extra keywords)</label>
+          {{ form.raw_resume_text }}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="surface-card profile-section-card" id="section-autofill">
+    <div class="profile-section-head">
+      <div>
+        <div class="profile-step-row">
+          <span class="profile-step-badge">Step 6</span>
+          <h2 class="profile-section-title">Common Application Answers (Playwright Auto-Fill)</h2>
+        </div>
+        <p class="profile-section-sub">Used automatically across Greenhouse, Ashby, and Lever dropdowns, comboboxes, and text inputs. Leave any legal or Voluntary Self-Identification (EEO) field blank if you prefer to answer it yourself each time.</p>
+      </div>
+    </div>
+    <div class="form-stack">
+      <div class="form-grid-3">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_preferred_first_name.id_for_label }}">{{ form.ca_preferred_first_name.label }}</label>
+          {{ form.ca_preferred_first_name }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_country.id_for_label }}">{{ form.ca_country.label }}</label>
+          {{ form.ca_country }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_previously_worked.id_for_label }}">{{ form.ca_previously_worked.label }}</label>
+          {{ form.ca_previously_worked }}
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_current_company.id_for_label }}">{{ form.ca_current_company.label }}</label>
+          {{ form.ca_current_company }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_current_title.id_for_label }}">{{ form.ca_current_title.label }}</label>
+          {{ form.ca_current_title }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_willing_to_relocate.id_for_label }}">{{ form.ca_willing_to_relocate.label }}</label>
+          {{ form.ca_willing_to_relocate }}
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_how_did_you_hear.id_for_label }}">{{ form.ca_how_did_you_hear.label }}</label>
+          {{ form.ca_how_did_you_hear }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_start_date.id_for_label }}">{{ form.ca_start_date.label }}</label>
+          {{ form.ca_start_date }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_pronouns.id_for_label }}">{{ form.ca_pronouns.label }}</label>
+          {{ form.ca_pronouns }}
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="{{ form.ca_non_compete.id_for_label }}">{{ form.ca_non_compete.label }}</label>
+        {{ form.ca_non_compete }}
+      </div>
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_eeo_gender.id_for_label }}">{{ form.ca_eeo_gender.label }}</label>
+          {{ form.ca_eeo_gender }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_eeo_ethnicity.id_for_label }}">{{ form.ca_eeo_ethnicity.label }}</label>
+          {{ form.ca_eeo_ethnicity }}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_eeo_veteran.id_for_label }}">{{ form.ca_eeo_veteran.label }}</label>
+          {{ form.ca_eeo_veteran }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_eeo_disability.id_for_label }}">{{ form.ca_eeo_disability.label }}</label>
+          {{ form.ca_eeo_disability }}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_over_18.id_for_label }}">{{ form.ca_over_18.label }}</label>
+          {{ form.ca_over_18 }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_government_official.id_for_label }}">{{ form.ca_government_official.label }}</label>
+          {{ form.ca_government_official }}
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_conflict_of_interest.id_for_label }}">{{ form.ca_conflict_of_interest.label }}</label>
+          {{ form.ca_conflict_of_interest }}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="{{ form.ca_ai_tools_usage.id_for_label }}">{{ form.ca_ai_tools_usage.label }}</label>
+          {{ form.ca_ai_tools_usage }}
+        </div>
+      </div>
+      <div class="field-group" style="margin-bottom:0;">
+        <label class="field-label" for="{{ form.custom_rules_raw_json.id_for_label }}">{{ form.custom_rules_raw_json.label }}</label>
+        {{ form.custom_rules_raw_json }}
+        {% if form.custom_rules_raw_json.errors %}<div class="field-errors">{{ form.custom_rules_raw_json.errors }}</div>{% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="profile-save-bar">
+    <span class="muted" style="font-size:12.5px;">Changes apply across all tailored resumes, cover letters, and job scores.</span>
+    <button type="submit" class="btn btn-primary btn-lg" id="btn-save-profile">Save Profile &amp; Re-score All Jobs</button>
+  </div>
+</form>
+
+<script src="{% static 'core/js/profile_editors.js' %}"></script>
+{% endblock %}

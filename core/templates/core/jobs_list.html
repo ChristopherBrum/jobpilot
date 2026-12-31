@@ -1,0 +1,227 @@
+{% extends "core/base.html" %}
+{% load humanize %}
+{% block title %}Open Roles — JobPilot{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title">Open Roles</h1>
+    <p class="page-subtitle">
+      {{ jobs_subtitle }}{% if last_run %} · Last sync {{ last_run.started_at|timesince }} ago{% endif %}
+    </p>
+  </div>
+</section>
+
+<section class="metrics-strip" aria-label="Pipeline metrics">
+  <div class="metric-card">
+    <div class="metric-label">Tracked SWE Roles</div>
+    <div class="metric-value">{{ metrics.total }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Strong Fit (75+)</div>
+    <div class="metric-value accent">{{ metrics.strong_fit }}</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Ready to Apply</div>
+    <div class="metric-value">{{ metrics.ready_to_apply }}</div>
+  </div>
+  <a href="{% url 'core:applications_list' %}" class="metric-card metric-card-link" id="metric-applied-link">
+    <div class="metric-label">Applied / Active</div>
+    <div class="metric-value">{{ metrics.applied }}</div>
+  </a>
+  <div class="metric-card">
+    <div class="metric-label">Active Sources</div>
+    <div class="metric-value">{{ metrics.active_sources }}</div>
+  </div>
+</section>
+
+<section class="filter-panel" aria-label="Filter jobs">
+  <form method="get" action="{% url 'core:jobs_list' %}" id="job-filter-form">
+    <div class="filter-grid">
+      <div class="field-group">
+        <label class="field-label" for="filter-q">Search title, company, or keywords</label>
+        <input type="search" id="filter-q" name="q" value="{{ filters.q }}" placeholder="Company, role title, or keyword...">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="filter-location">Location</label>
+        <select id="filter-location" name="location">
+          <option value="">Any location</option>
+          {% for val, label in location_choices %}
+          <option value="{{ val }}" {% if filters.location == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="filter-salary">Salary floor</label>
+        <select id="filter-salary" name="salary">
+          <option value="">Any salary</option>
+          <option value="meets" {% if filters.salary == 'meets' %}selected{% endif %}>{% if active_profile.min_salary %}Meets ${{ active_profile.min_salary|intcomma }}+{% else %}Meets salary floor{% endif %}</option>
+          <option value="not_below" {% if filters.salary == 'not_below' %}selected{% endif %}>Hide below floor</option>
+          <option value="disclosed" {% if filters.salary == 'disclosed' %}selected{% endif %}>Disclosed only</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="filter-status">Status</label>
+        <select id="filter-status" name="status">
+          <option value="">All active</option>
+          {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="filter-min-score">Min score</label>
+        <select id="filter-min-score" name="min_score">
+          <option value="">Any</option>
+          <option value="75" {% if filters.min_score == '75' %}selected{% endif %}>75+ (Strong)</option>
+          <option value="60" {% if filters.min_score == '60' %}selected{% endif %}>60+ (Good)</option>
+          <option value="45" {% if filters.min_score == '45' %}selected{% endif %}>45+</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="filter-posted">Posted within</label>
+        <select id="filter-posted" name="posted">
+          {% for val, label in posted_choices %}
+          <option value="{{ val }}" {% if filters.posted == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="flex-row">
+        <button type="submit" class="btn btn-primary" id="btn-apply-filters">Filter</button>
+        <a href="{% url 'core:jobs_list' %}" class="btn btn-ghost">Reset</a>
+      </div>
+    </div>
+
+    {% if stack_filters %}
+    <div class="chip-strip">
+      <a href="{% url 'core:jobs_list' %}?q={{ filters.q|urlencode }}&location={{ filters.location }}&salary={{ filters.salary }}&status={{ filters.status }}&min_score={{ filters.min_score }}&posted={{ filters.posted }}"
+         class="chip {% if not filters.stack %}active{% endif %}">All stacks</a>
+      {% for stack in stack_filters %}
+      <a href="{% url 'core:jobs_list' %}?stack={{ stack|urlencode }}&q={{ filters.q|urlencode }}&location={{ filters.location }}&salary={{ filters.salary }}&status={{ filters.status }}&min_score={{ filters.min_score }}&posted={{ filters.posted }}"
+         class="chip {% if filters.stack == stack %}active{% endif %}">{{ stack }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </form>
+</section>
+
+{% if jobs %}
+<form method="post" action="{% url 'core:batch_action' %}" id="batch-jobs-form">
+  {% csrf_token %}
+  <input type="hidden" name="action" id="batch-action-input" value="prepare_batch">
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+  <div class="flex-between mb-12" style="padding:0 4px;">
+    <label class="checkbox-inline" style="font-size:13px; color:var(--ink-secondary);">
+      <input type="checkbox" id="select-all-jobs">
+      <span>Select all on this page ({{ jobs|length }})</span>
+    </label>
+    <div class="flex-row">
+      <a href="{% url 'core:batches_list' %}" class="btn btn-ghost btn-sm">Saved Batches</a>
+    </div>
+  </div>
+
+  <section class="jobs-grid" aria-label="Matching jobs">
+    {% for job in jobs %}
+    <article class="job-row job-row-selectable" data-job-row="{{ job.pk }}">
+      <div class="job-check-cell">
+        <input type="checkbox" class="job-select-checkbox" name="job_ids" value="{{ job.pk }}" id="select-job-{{ job.pk }}" aria-label="Select {{ job.title }} at {{ job.company }}">
+      </div>
+
+      <div class="score-badge {{ job.fit_tier }}" title="{{ job.match_summary }}">
+        <strong>{{ job.fit_score }}</strong>
+        <span>Fit</span>
+      </div>
+
+      <div class="job-main">
+        <div class="job-title-line">
+          <a href="{% url 'core:job_detail' job.pk %}" class="job-title-link">{{ job.title }}</a>
+          <span class="job-company">{{ job.company }}</span>
+          {% if job.is_fresh %}
+          <span class="tag tag-new" title="Posted within the last 3 days">New</span>
+          {% endif %}
+          {% if job.status != 'new' %}
+          <span class="tag tag-status tag-status-{{ job.status }}">{{ job.get_status_display }}</span>
+          {% endif %}
+        </div>
+
+        <div class="job-meta-line">
+          <span>{{ job.location|default:"Unspecified" }}</span>
+          <span class="job-meta-salary {% if job.meets_salary_floor is False %}below{% elif job.meets_salary_floor is True %}meets{% endif %}">
+            {{ job.salary_display }}
+            {% if job.meets_salary_floor is False %}(below floor){% endif %}
+          </span>
+          {% if job.source %}<span>via {{ job.source.name }}</span>{% endif %}
+          {% if job.posted_at %}<span title="Posted {{ job.posted_at|date:'M j, Y' }}">{{ job.posted_age_label }}</span>{% endif %}
+          {% if job.ats_type != 'unknown' %}<span class="mono">{{ job.get_ats_type_display }}</span>{% endif %}
+        </div>
+
+        <div class="tag-row">
+          {% for kw in job.matched_keywords_json|slice:":6" %}
+          <span class="tag tag-match">{{ kw }}</span>
+          {% endfor %}
+          {% for kw in job.missing_keywords_json|slice:":3" %}
+          <span class="tag tag-miss">+ {{ kw }}</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="job-actions">
+        {% if job.status == 'new' %}
+        <button type="submit" formaction="{% url 'core:update_job_status' job.pk %}" formmethod="post" name="status" value="saved" class="btn btn-secondary btn-sm">Save</button>
+        {% endif %}
+        <button type="submit" formaction="{% url 'core:update_job_status' job.pk %}" formmethod="post" name="status" value="dismissed" class="btn btn-ghost btn-sm">Dismiss</button>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+
+  <div class="batch-bar" id="batch-action-bar" hidden aria-live="polite">
+    <div class="batch-bar-inner">
+      <div class="flex-row" style="gap:10px;">
+        <strong id="batch-selected-count" class="mono">0 selected</strong>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-batch-clear">Clear</button>
+      </div>
+      <div class="flex-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-batch-submit="save">Save Selected</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-batch-submit="dismiss">Dismiss Selected</button>
+        <button type="button" class="btn btn-primary btn-sm" data-batch-submit="prepare_batch" id="btn-batch-apply">
+          Tailor &amp; Prepare Batch Apply →
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+
+{% if page_obj.has_other_pages %}
+<nav class="pagination" aria-label="Pagination">
+  {% if page_obj.has_previous %}
+  <a class="btn btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}&q={{ filters.q|urlencode }}&location={{ filters.location }}&salary={{ filters.salary }}&status={{ filters.status }}&stack={{ filters.stack|urlencode }}&min_score={{ filters.min_score }}&posted={{ filters.posted }}">← Previous</a>
+  {% endif %}
+  <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+  <a class="btn btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}&q={{ filters.q|urlencode }}&location={{ filters.location }}&salary={{ filters.salary }}&status={{ filters.status }}&stack={{ filters.stack|urlencode }}&min_score={{ filters.min_score }}&posted={{ filters.posted }}">Next →</a>
+  {% endif %}
+</nav>
+{% endif %}
+
+{% else %}
+<section class="empty-state">
+  <h2>No jobs match these filters yet</h2>
+  <p>Run the pipeline to pull open software engineering roles from Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Remotive, Arbeitnow, and HN Who's Hiring, or import a link directly.</p>
+  <div class="flex-row" style="justify-content:center;">
+    <form method="post" action="{% url 'core:trigger_pipeline' %}" data-busy-label="Syncing...">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">Sync Job Sources</button>
+    </form>
+    <a href="{% url 'core:manual_import' %}" class="btn btn-secondary">Import Job URL / JD</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,100 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo ATS Application Sandbox — JobPilot</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("jobpilot-theme");
+        const dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      } catch {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'core/css/app.css' %}">
+</head>
+<body>
+  <main class="page-shell" style="max-width:700px;">
+    <div class="notice-banner" style="background:var(--info-bg); color:var(--info-ink); border-color:#C7D8E8;">
+      <span><strong>Safe Demo ATS Form.</strong> This local sandbox mimics a Greenhouse-style application so you can test Playwright pre-filling &amp; PDF uploads without sending anything to a real employer.</span>
+    </div>
+
+    <section class="surface-card">
+      <h1 class="page-title" style="font-size:26px;">
+        {% if job %}Apply for {{ job.title }} — {{ job.company }}{% else %}Apply for Software Engineer — Acme Example Corp{% endif %}
+      </h1>
+      <p class="page-subtitle mb-12">Pre-filler populates every field below, attaches both tailored PDFs, and pauses before clicking Submit.</p>
+
+      {% if submitted %}
+      <div class="alert alert-success">This is a local sandbox — nothing was sent anywhere!</div>
+      {% else %}
+      <form method="post" enctype="multipart/form-data" class="form-stack">
+        {% csrf_token %}
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="first_name">First Name *</label>
+            <input type="text" id="first_name" name="first_name" required>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="last_name">Last Name *</label>
+            <input type="text" id="last_name" name="last_name" required>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="email">Email *</label>
+            <input type="email" id="email" name="email" required>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="phone">Phone</label>
+            <input type="tel" id="phone" name="phone">
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="location">Current Location / City</label>
+          <input type="text" id="location" name="location">
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="resume">Resume / CV (PDF)</label>
+            <input type="file" id="resume" name="resume" accept=".pdf">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="cover_letter">Cover Letter (PDF)</label>
+            <input type="file" id="cover_letter" name="cover_letter" accept=".pdf">
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label class="field-label" for="linkedin_url">LinkedIn Profile</label>
+            <input type="url" id="linkedin_url" name="linkedin">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="github_url">GitHub URL</label>
+            <input type="url" id="github_url" name="github">
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="why_role">Why are you interested in this role?</label>
+          <textarea id="why_role" name="why_role" rows="3"></textarea>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="salary_exp">Salary expectations</label>
+          <input type="text" id="salary_exp" name="salary_expectations">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="work_auth">Are you authorized to work in the United States?</label>
+          <input type="text" id="work_auth" name="work_authorization">
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary btn-lg">Submit Application (Sandbox)</button>
+        </div>
+      </form>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
