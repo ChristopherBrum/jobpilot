@@ -69,8 +69,8 @@ POSTED_CHOICES = [
     ("7", "Last 7 days"),
     ("14", "Last 14 days"),
     ("30", "Last 30 days"),
-    ("60", "Last 60 days (default)"),
-    ("all", "Any time (include older)"),
+    ("60", "Last 60 days"),
+    ("all", "Any time"),
 ]
 
 
