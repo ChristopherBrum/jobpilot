@@ -2,7 +2,7 @@
 
 # JobPilot
 
-**Find, score, tailor, and pre-fill software engineering applications locally, with zero tracking and you always click Submit.**
+**Find, score, tailor, and pre-fill software engineering applications 100% locally — your data stays on your machine, and you always control the final submission.**
 
 [![Tests](https://github.com/ChristopherBrum/jobpilot/actions/workflows/tests.yml/badge.svg)](https://github.com/ChristopherBrum/jobpilot/actions/workflows/tests.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
