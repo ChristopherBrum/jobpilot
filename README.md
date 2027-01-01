@@ -22,7 +22,7 @@
 
 JobPilot is a local-first **Python + Django + SQLite** workspace that turns repetitive job hunting into a calm, structured workflow. It pulls open software engineering roles from public ATS boards and APIs, scores every posting transparently against your profile, generates ATS-friendly 1-page resumes and company-grounded cover letters, pre-fills application forms in a visible browser window, and tracks your pipeline locally.
 
-Everything stays on your machine (`.env`, `data/db.sqlite3`, PDFs, screenshots, and optional profile backups are gitignored).
+Everything stays on your machine (`.env`, `data/db.sqlite3`, PDFs, screenshots, and optional profile backups).
 
 ## Features
 
